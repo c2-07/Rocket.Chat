@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { mapReadReceiptFromApi } from '../../../../lib/utils/mapReadReceiptFromApi';
+import ReadReceiptList from './layout/ReadReceiptList';
 import ReadReceiptRow from './ReadReceiptRow';
 
 type ReadReceiptsModalProps = {
@@ -56,11 +57,11 @@ const ReadReceiptsModal = ({ messageId, rid, onClose }: ReadReceiptsModalProps):
 		<GenericModal title={t('Read_by')} onConfirm={onClose} onClose={onClose}>
 			{readReceipts && readReceipts.length < 1 && t('No_results_found')}
 			{readReceipts && readReceipts.length > 0 && (
-				<div role='list'>
+				<ReadReceiptList>
 					{readReceipts.map((receipt) => (
 						<ReadReceiptRow key={receipt._id} {...receipt} />
 					))}
-				</div>
+				</ReadReceiptList>
 			)}
 		</GenericModal>
 	);
