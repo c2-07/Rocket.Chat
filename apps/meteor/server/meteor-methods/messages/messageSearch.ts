@@ -1,5 +1,4 @@
 import { ClientSafeError } from '@rocket.chat/core-services';
-import type { ISubscription } from '@rocket.chat/core-typings';
 import { Logger } from '@rocket.chat/logger';
 import { Messages, readSecondaryPreferred, Subscriptions, Users } from '@rocket.chat/models';
 
@@ -9,6 +8,13 @@ import type { IRawSearchResult } from '../../lib/search/model/ISearchResult';
 import { settings } from '../../settings';
 
 const logger = new Logger('MessageSearch');
+
+const findAccessibleSubscribedRoomIds = async (userId: string): Promise<string[]> => {
+	const rids = (await Subscriptions.findByUserId(userId, { projection: { rid: 1 } }).toArray()).map(({ rid }) => rid);
+	const accessible = await Promise.all(rids.map((rid) => canAccessRoomIdAsync(rid, userId)));
+	return rids.filter((_, index) => accessible[index]);
+};
+
 export const messageSearch = async function (
 	userId: string,
 	text: string,
@@ -75,7 +81,7 @@ export const messageSearch = async function (
 		query.rid = rid;
 	} else {
 		query.rid = {
-			$in: user?._id ? (await Subscriptions.findByUserId(user._id).toArray()).map((subscription: ISubscription) => subscription.rid) : [],
+			$in: user?._id ? await findAccessibleSubscribedRoomIds(user._id) : [],
 		};
 	}
 

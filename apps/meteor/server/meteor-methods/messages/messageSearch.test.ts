@@ -1,0 +1,38 @@
+import { after, before, describe, it, mock } from 'node:test';
+
+import { expect } from 'chai';
+import sinon from 'sinon';
+
+let messageSearch: typeof import('./messageSearch').messageSearch;
+
+describe('messageSearch', () => {
+	const canAccessRoomIdAsync = sinon.stub();
+	const find = sinon.stub().returns({ toArray: async () => [] });
+
+	before(async () => {
+		mock.module('@rocket.chat/models', {
+			exports: {
+				Users: { findOneById: async () => ({ _id: 'searcher', username: 'searcher' }) },
+				Subscriptions: { findByUserId: () => ({ toArray: async () => [{ rid: 'allowed' }, { rid: 'denied' }] }) },
+				Messages: { find },
+				readSecondaryPreferred: () => undefined,
+			},
+		});
+		mock.module('../../lib/authorization/canAccessRoom', { exports: { canAccessRoomIdAsync } });
+		mock.module('../../settings', {
+			exports: { settings: { get: (id: string) => id === 'Search.defaultProvider.GlobalSearchEnabled' } },
+		});
+		({ messageSearch } = await import('./messageSearch'));
+	});
+
+	after(() => mock.restoreAll());
+
+	it('should search only the subscribed rooms that the user can access in a global search', async () => {
+		canAccessRoomIdAsync.callsFake(async (rid: string) => rid === 'allowed');
+
+		await messageSearch('searcher', 'hello', undefined, 10, 20);
+
+		expect(find.lastCall.args[0]).to.have.deep.property('rid', { $in: ['allowed'] });
+		expect(find.lastCall.args[1]).to.include({ skip: 20, limit: 10 });
+	});
+});

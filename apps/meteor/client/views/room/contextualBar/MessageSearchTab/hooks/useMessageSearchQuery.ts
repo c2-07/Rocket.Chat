@@ -1,7 +1,9 @@
-import { useMethod, useUserId } from '@rocket.chat/ui-contexts';
+import type { IMessage } from '@rocket.chat/core-typings';
+import { useEndpoint, useUserId } from '@rocket.chat/ui-contexts';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { mapMessageFromApi } from '../../../../../lib/utils/mapMessageFromApi';
 import { useRoom } from '../../../contexts/RoomContext';
 
 export const useMessageSearchQuery = ({
@@ -23,13 +25,26 @@ export const useMessageSearchQuery = ({
 
 	const { t } = useTranslation();
 
-	const searchMessages = useMethod('rocketchatSearch.search');
+	const searchMessages = useEndpoint('GET', '/v1/chat.search');
 	return useQuery({
 		queryKey: ['rooms', room._id, 'message-search', { uid, rid: room._id, searchText, limit, globalSearch }] as const,
 
 		queryFn: async () => {
-			const result = await searchMessages(searchText, { uid, rid: room._id }, { limit, searchAll: globalSearch });
-			return result.message?.docs ?? [];
+			const messages: IMessage[] = [];
+			// The server caps `count` at API_Upper_Count_Limit, so a limit above it takes more than one page.
+			while (messages.length < limit) {
+				const page = await searchMessages({
+					...(!globalSearch && { roomId: room._id }),
+					searchText,
+					offset: messages.length,
+					count: limit - messages.length,
+				});
+				if (!page.messages.length) {
+					break;
+				}
+				messages.push(...page.messages.map((message) => mapMessageFromApi(message)));
+			}
+			return messages;
 		},
 		enabled,
 		placeholderData: (previous, previousQuery) =>
