@@ -1,27 +1,54 @@
 # Rocket.Chat server benchmarks
 
-These are the local benchmarks for two independent changes to Rocket.Chat 9.3.0-develop. Both use the server source in the checkout under test. The screenshots show one warmup and six timed runs for each revision on macOS arm64, with Nix, Node 26.15.1 and Hyperfine 2.0.0.
-
-| Case | Base | Patch | Result |
+| Pull request | Before | After | Screenshot |
 | --- | --- | --- | --- |
-| [GridFS](bench-gridfs.mjs) | 689be010 | 210f69fa | [Hyperfine output](gridfs.png) |
-| [Notification recipients](bench-notifications.mjs) | 689be010 | c5e7bc02 | [Hyperfine output](notifications.png) |
+| [#44906 · GridFS downloads](https://github.com/RocketChat/Rocket.Chat/pull/44906) | `689be010` | `210f69fa` | [GridFS](gridfs.png) |
+| [#44907 · Mobile push recipients](https://github.com/RocketChat/Rocket.Chat/pull/44907) | `689be010` | `c5e7bc02` | [Notifications](notifications.png) |
 
 ## Reproduce
 
-Use two checkouts with dependencies installed and workspace packages built. Set `BASE` and `PATCH` to the absolute paths of the checkout roots. Set `PROOFS` to the folder containing these scripts. Run this in a shell with Node 26 and Hyperfine 2. The test preloader resolves from the baseline Meteor directory.
+Start in the **root of your Rocket.Chat source checkout**, where you see `apps/meteor` and `packages`. Use a development shell with **Node 26.15.x or later in the 26.x series**, **Hyperfine 2**, Git, tar and Bash. These commands work from Bash, Zsh and Fish on macOS or Linux. You can stay on your current branch.
 
-```bash
-CASE=gridfs  # or notifications, with PATCH set to the corresponding checkout
-cd "$BASE/apps/meteor"
-cmd="node --experimental-test-module-mocks --require tsx --require ./tests/setup/deferTracingSdk.cjs"
-hyperfine --warmup 1 --runs 6 \
-  --command-name "Before" "$cmd \"$PROOFS/bench-$CASE.mjs\" \"$BASE\"" \
-  --command-name "After" "$cmd \"$PROOFS/bench-$CASE.mjs\" \"$PATCH\""
+### 1. Prepare the source checkout
+
+Skip this step if the workspace dependencies are already installed and built. For a new checkout of Rocket.Chat 9.3.0-develop, use Yarn 4.18.1 and the project's usual build prerequisites.
+
+```sh
+yarn install --immutable
+yarn turbo run build --filter='@rocket.chat/meteor^...'
 ```
 
-## What the numbers cover
+### 2. Download the benchmark files once
 
-- **GridFS.** Each run serves 15 full downloads of a 10 MiB random buffer labeled `image/png`. The request accepts gzip and deflate. The handler and zlib run locally with in-memory streams. The benchmark measures the cost of recompression. The unit tests cover byte ranges separately.
-- **Notifications.** Each run processes 20 `@all` messages against 10,000 synthetic subscriptions. Ten allow mentions and 9,990 have disabled all three channels. The test uses the recipient filter from the server and the in-memory Mongo adapter. It stubs the database and delivery services. The optional `--truth-table` mode checks a simplified preference model and deliberately fails on the baseline.
-- Both measurements include process startup. They exclude live MongoDB operations, network transfer and device delivery. Memory is the mean of peak resident memory across runs. The working tree warning in the screenshots refers to local Nix configuration outside the patches.
+Run the following from the same source root. This shallow clone places the scripts and screenshots in a sibling folder. If you already have that folder from the other PR, skip this command.
+
+```sh
+git clone --depth 1 --single-branch --branch 10wh/benchmark-screenshots-689be010 https://github.com/c2-07/Rocket.Chat.git ../rc-bench-689be010
+```
+
+### 3. Run either benchmark
+
+Stay in the Rocket.Chat source root. The commands do not require any environment variables.
+
+**GridFS · [script](bench-gridfs.mjs)**
+
+```sh
+bash ../rc-bench-689be010/review.sh gridfs
+```
+
+**Notifications · [script](bench-notifications.mjs)**
+
+```sh
+bash ../rc-bench-689be010/review.sh notifications
+```
+
+[The runner](review.sh) prints both commit IDs before it starts. It extracts the two server source snapshots to a temporary directory, shares the checkout’s installed dependencies and uses its test loader. If either commit is missing locally, it fetches the PR and its parent into a temporary Git repository first. This initial download can take a minute. The runner stops if either pinned commit is unavailable. It leaves your branch, index and working files alone.
+
+## Reading the results
+
+Hyperfine runs one warmup and six measured runs per commit. Compare the before and after wall times on the same machine. Both include Node startup. Peak memory is the mean of peak resident memory across runs.
+
+- **GridFS** serves 15 full downloads per run. A 10 MiB buffer of random bytes labeled `image/png` models incompressible data. The server handler and zlib use in-memory streams. The timing measures recompression overhead. Separate unit tests cover byte ranges.
+- **Notifications** processes 20 `@all` messages per run with 10,000 synthetic subscriptions. Ten allow mentions and 9,990 have disabled all three channels. The benchmark applies the server’s query through the in-memory Mongo adapter with the room size limit disabled.
+
+The screenshots were recorded on macOS arm64 with Node 26.15.1 and Hyperfine 2.0.0. No MongoDB server, push gateway or live client is required. The timings do not include network transfers, production database queries or device delivery. The dirty-tree warning in the screenshots came from local Nix configuration outside the patches.
