@@ -11,11 +11,11 @@ base=689be010c1b48ee619b48c0ffc466905ad17959d
 case "${1:-}" in
   gridfs)
     pr=44906
-    patch=210f69fa5cf6c16adfb4392b2d1fd0999ff69fe1
+    patch=4c8ebe8410ce3b1f6c4070ed919526ea18d71172
     ;;
   notifications)
     pr=44907
-    patch=c5e7bc0291ab043c7edbbdb5593e7f93db05a0bb
+    patch=7012b82e4dcaf965fa764ec7846099122de74c07
     ;;
   *) fail "Usage: bash review.sh gridfs  OR  bash review.sh notifications" ;;
 esac
@@ -38,13 +38,13 @@ trap 'rm -rf "$tmp"' EXIT
 repo=$root
 # Shallow clones and new checkouts may lack one of the two commits.
 if ! git cat-file -e "$base^{commit}" 2>/dev/null || ! git cat-file -e "$patch^{commit}" 2>/dev/null; then
-  echo "Fetching the PR and its parent into a temporary repository..."
+  echo "Fetching both benchmark commits into a temporary repository..."
   repo="$tmp/source.git"
   git init --bare --quiet "$repo"
-  git -C "$repo" fetch --no-tags --depth=2 https://github.com/RocketChat/Rocket.Chat.git "refs/pull/$pr/head"
+  git -C "$repo" fetch --no-tags --depth=1 https://github.com/c2-07/Rocket.Chat.git "$base" "$patch"
 fi
 
-# Use the exact sources behind the screenshots and the same dependencies for both.
+# Use pinned revisions and the same dependencies for both.
 for rev in "$base" "$patch"; do
   git -C "$repo" cat-file -e "$rev^{commit}" 2>/dev/null || fail "Missing benchmark commit $rev. The PR may have changed."
   mkdir "$tmp/$rev"

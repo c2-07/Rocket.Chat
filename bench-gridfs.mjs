@@ -46,6 +46,7 @@ for (let i = 0; i < 15; i++) {
 	const res = Object.assign(new PassThrough(), {
 		headers: new Map(),
 		setHeader(k, v) { this.headers.set(k.toLowerCase(), v); },
+		appendHeader(k, v) { this.setHeader(k, [this.getHeader(k), v].filter(Boolean).join(", ")); },
 		getHeader(k) { return this.headers.get(k.toLowerCase()); },
 		removeHeader(k) { this.headers.delete(k.toLowerCase()); },
 		writeHead() {},

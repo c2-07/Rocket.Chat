@@ -1,0 +1,12 @@
+v26.15.1
+hyperfine 2.0.0
+PR #44907 (notifications) · 689be010 -> 7012b82e
+Benchmark 1: Before (689be010) (6 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    773.2 ms  ±    12.4 ms     762.5 ms  …   794.1 ms
+  Memory       199.1 MiB ±     0.6 MiB    198.7 MiB …   200.3 MiB
+
+Benchmark 2: After (7012b82e) (6 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    559.2 ms  ±     5.7 ms     555.3 ms  …   570.6 ms           -27.7%
+  Memory       182.8 MiB ±     0.5 MiB    182.2 MiB …   183.5 MiB           -8.2%

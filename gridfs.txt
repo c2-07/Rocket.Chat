@@ -1,0 +1,12 @@
+v26.15.1
+hyperfine 2.0.0
+PR #44906 (gridfs) · 689be010 -> 4c8ebe84
+Benchmark 1: Before (689be010) (6 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    2.295 s   ±   0.011 s      2.284 s   …   2.315 s
+  Memory       117.4 MiB ±     4.1 MiB    114.5 MiB …   125.2 MiB
+
+Benchmark 2: After (4c8ebe84) (6 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    0.142 s   ±   0.002 s      0.139 s   …   0.146 s            -93.8%  (16.2x faster)
+  Memory       102.2 MiB ±     0.5 MiB    101.4 MiB …   103.0 MiB          -13.0%
